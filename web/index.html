@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Afterglow: how much profit survives when you copy a wallet late?</title>
+<meta name="description" content="Afterglow replays a Solana wallet's real DEX trades at 0s to 600s copy delays on CoinGecko 1-second candles, subtracts realistic execution costs, and stamps the result COPYABLE, MARGINAL or UNPROFITABLE.">
+<link rel="canonical" href="https://afterglow.mk84.business/">
+<meta name="theme-color" content="#090B0A">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Afterglow">
+<meta property="og:title" content="Afterglow — how much profit survives when you copy a wallet late?">
+<meta property="og:description" content="Sniper vs smart money vs bot, replayed at 0s–600s copy delays on 1-second CoinGecko candles. Breakeven delay, execution-cost simulator, and a one-click verdict card.">
+<meta property="og:url" content="https://afterglow.mk84.business/">
+<meta property="og:image" content="https://afterglow.mk84.business/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Afterglow decay curve with a verdict stamp">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Afterglow — how much profit survives when you copy a wallet late?">
+<meta name="twitter:description" content="Replays real Solana DEX trades at 0s–600s copy delays on 1-second candles. Breakeven delay, execution costs, COPYABLE / MARGINAL / UNPROFITABLE / NO EDGE / UNRATED stamp.">
+<meta name="twitter:image" content="https://afterglow.mk84.business/og-image.png">
+
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="app">
+  <div class="stage" id="stage">
+  <aside class="sidebar">
+    <div>
+      <div class="brand"><span class="mark"></span>Afterglow</div>
+      <nav aria-label="Sections">
+        <a class="navitem active" href="?view=scan" data-view="scan" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 3 5-8 4 5" stroke-linecap="round" stroke-linejoin="round"/></svg>Market Scan</a>
+        <a class="navitem" href="?view=token" data-view="token"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.2-4.2" stroke-linecap="round"/></svg>Token Scan</a>
+        <a class="navitem" href="?view=wallet" data-view="wallet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M16 12h3" stroke-linecap="round"/></svg>Wallet</a>
+        <a class="navitem" href="?view=methodology" data-view="methodology"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14M5 12h14M5 19h9" stroke-linecap="round"/></svg>Methodology</a>
+      </nav>
+    </div>
+    <div class="sidefoot">
+      <span class="sfseg">Built on CoinGecko</span>
+      <span class="sfseg">on-chain data · Solana</span>
+      <span class="sfseg">Scan <span id="scanSide">—</span> UTC</span>
+      <span class="sfseg" id="windowSide">Window 30d</span>
+    </div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <canvas id="headerParticles" aria-hidden="true"></canvas>
+      <div>
+        <h1 id="viewTitle" data-kicker="AFTERGLOW / SCAN REPORT">Market Scan</h1>
+        <p class="headline" id="headline"></p>
+      </div>
+      <div class="topright">
+        <button class="searchbtn" id="searchBtn" type="button" aria-label="Open command palette">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.2-4.2" stroke-linecap="round"/></svg>
+          <span>Search wallets, tokens…</span>
+          <kbd id="searchKbd">Ctrl K</kbd>
+        </button>
+        <button class="soundbtn" id="soundBtn" type="button" aria-pressed="true" aria-label="Toggle sound"><span class="sic">♪</span><span id="soundLbl">Sound on</span></button>
+        <div class="live" id="live" title="Data freshness"><i class="dot"></i><span id="livetext">Cached · —</span></div>
+      </div>
+    </header>
+
+    <div class="viewnote mono" id="note" aria-live="polite"></div>
+
+    <!-- ===================== Market Scan (v10) ===================== -->
+    <section class="view" id="scanview">
+      <div class="snapshotbar mono" id="snapshotBar" hidden>
+        <span class="snapshot-dot" aria-hidden="true"></span>
+        <span id="scanModeLabel"></span>
+        <button type="button" class="mini" id="backToSnapshot" hidden>Back to snapshot</button>
+        <button type="button" class="mini scancel" id="msCancel" hidden>Cancel</button>
+      </div>
+      <section class="kpis" id="msKpis"></section>
+
+      <section class="card delaycard" id="delayCard">
+        <div class="delaydeck">
+          <div class="delayhead"><span class="label">Copy delay</span><span class="muted">Replay each wallet with this copy delay</span></div>
+          <div class="delayrail">
+            <div class="rail-readout" id="railReadout" aria-live="off" title="Drag to scrub · Hold Space for 0.3× slow-mo during replay">
+              <span class="rr-plus" aria-hidden="true">+</span><span class="rr-num" id="railReadoutNum">30</span><span class="rr-unit">s</span><span class="rr-tag" id="railReadoutTag">measured</span>
+            </div>
+            <div class="rail-track" id="railTrack" title="Drag to scrub · Hold Space for 0.3× slow-mo during replay">
+              <div class="rail-fill" id="railFill" aria-hidden="true"></div>
+              <div class="rail-play" id="railPlay" aria-hidden="true"></div>
+              <div class="rail-tip" id="railTip" aria-hidden="true"></div>
+            </div>
+            <div class="seg rail-seg" id="msSeg" role="radiogroup" aria-label="Copy delay"></div>
+          </div>
+          <div class="delayright">
+            <span class="replaywrap" id="replayWrap"><button type="button" class="replaybtn" id="replayBtn" aria-pressed="false" aria-label="Replay sweep"><span class="rbi" aria-hidden="true">▶</span><span class="rbl">Replay</span></button></span>
+          </div>
+        </div>
+        <p class="delaynote" id="delayNote" aria-hidden="true">Only 0s, 10s, 30s, 60s and 600s are measured; values in between are interpolated.</p>
+      </section>
+
+      <section class="card tablecard" id="tableCard">
+        <div class="cardhead tablehead">
+          <h2>Wallet × delay</h2>
+          <div class="tabletools">
+            <button class="mini" id="msCsv" type="button">Export CSV</button>
+            <button class="mini" id="msRescan" type="button">Rescan</button>
+            <div class="chips" id="chips"></div>
+          </div>
+        </div>
+        <div class="tablescroll" id="tableScroll">
+          <table>
+            <thead id="thead"></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+          <div class="replaymark" id="replayMark" aria-hidden="true"></div>
+        </div>
+        <div class="tabletotal" id="tableTotal"></div>
+        <p class="scanf" id="msFoot"></p>
+      </section>
+
+      <section class="mid">
+        <div class="leftcol">
+          <div class="charts">
+            <div class="card chartcard">
+              <div class="cardhead"><h2 id="edgeTitle">Edge decay</h2><span class="muted" style="font-size:11.5px" id="edgeSub"></span></div>
+              <div class="chartwrap" id="edgeWrap">
+                <svg class="chart" id="edgeChart" role="img" aria-label="Return by copy delay"></svg>
+                <div class="tip" id="edgeTip"></div>
+              </div>
+              <p class="cap">Gross return incl. unrealized (mark-to-market)</p>
+            </div>
+            <div class="card chartcard">
+              <div class="cardhead"><h2>Median return by delay</h2></div>
+              <div class="chartwrap" id="barsWrap"><svg class="chart" id="barsChart" role="img" aria-label="Median return by delay"></svg></div>
+              <p class="cap">Median across wallets with data at each delay · click a bar</p>
+            </div>
+          </div>
+          <div class="lists">
+            <div class="card movercard">
+              <div class="cardhead"><h2>Top survivors</h2></div>
+              <div id="survivorList"></div>
+            </div>
+            <div class="card movercard">
+              <div class="cardhead"><h2>Biggest decay</h2></div>
+              <div id="decayList"></div>
+            </div>
+          </div>
+        </div>
+        <div class="rightcol">
+          <div class="card walletcard" id="msWalletCard"></div>
+        </div>
+      </section>
+    </section>
+
+    <!-- ===================== Token Scan ===================== -->
+    <section class="view tokenview" id="tokenview" hidden>
+      <div class="card tokencard">
+        <div class="scanhead">
+          <div>
+            <h2>Token Scan</h2>
+            <p class="sub2">Find copyable traders on any Solana token.</p>
+          </div>
+          <div class="scanf-actions">
+            <button class="mini" id="tkrescan" type="button" disabled>Rescan</button>
+          </div>
+        </div>
+        <div class="tsearchwrap">
+          <form class="tsearch" id="tsf" autocomplete="off">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="#8a90a0" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="m11 11 3.5 3.5"/></svg>
+            <input id="tsq" placeholder="Search token symbol or paste Solana mint…" spellcheck="false" aria-label="Token symbol or Solana mint" role="combobox" aria-autocomplete="list" aria-controls="tsug" aria-expanded="false">
+            <button class="btn" type="submit">Scan</button>
+          </form>
+          <div class="tsug" id="tsug" role="listbox" aria-label="Token suggestions" hidden></div>
+        </div>
+        <div class="chips" id="tchips" role="group" aria-label="Quick token picks">
+          <button type="button" data-token="BONK">BONK</button>
+          <button type="button" data-token="WIF">WIF</button>
+          <button type="button" data-token="JUP">JUP</button>
+        </div>
+        <div class="telemetry" id="tktele" hidden aria-live="polite">
+          <div class="tele-head">
+            <svg class="tele-icon" width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+              <circle cx="20" cy="20" r="17.5" stroke="rgba(255,255,255,.08)"/>
+              <circle class="sonar s1" cx="20" cy="20" r="12" stroke="currentColor" stroke-opacity=".55"/>
+              <circle class="sonar s2" cx="20" cy="20" r="12" stroke="currentColor" stroke-opacity=".35"/>
+              <path class="decaywave" d="M5 20c4 0 4-7 8-7s4 14 8 14 4-9 8-9 3 2 6 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <div class="tele-titles">
+              <b id="teleheadline">Scanning · Replaying 1s candles…</b>
+              <span class="mono" id="teleelapsed">0s</span>
+            </div>
+            <button type="button" class="mini scancel" id="tcancel" hidden>Cancel</button>
+          </div>
+          <ol class="tele-stages" id="telestages">
+            <li data-stage="searching"><i></i><span>1. Pool discovery</span></li>
+            <li data-stage="trades"><i></i><span>2. Active traders</span></li>
+            <li data-stage="analyzing"><i></i><span>3. 1s candle replay <em id="telecount" class="mono"></em></span></li>
+          </ol>
+          <div class="tele-bar" id="telebar"><i id="telefill"></i></div>
+          <div class="tele-foot">
+            <span class="telepill mono" id="telepill">Replayed 0 of … traders</span>
+            <span class="mono teleeta" id="teleeta">live CoinGecko 1-second candles</span>
+          </div>
+        </div>
+        <div class="tokenhead" id="tokenhead" hidden>
+          <div class="tkid">
+            <span class="tokenlogo" id="tklogo" aria-hidden="true"></span>
+            <div class="tkidbody">
+              <b id="tksym">—</b>
+              <span id="tkname"></span>
+              <span class="tkmint mono" id="tkmint"></span>
+            </div>
+          </div>
+          <div class="tkstats">
+            <div><span>Top pool liquidity</span><b id="tkliq">—</b></div>
+            <div><span>Top pool 24h volume</span><b id="tkvol">—</b></div>
+            <div><span>Top pool</span><b id="tkpool">—</b></div>
+          </div>
+          <div class="tkverdict" id="tkverdict">—</div>
+          <div class="tkled" id="tkled">
+            <div class="tkled-cells" id="tkledcells" aria-hidden="true"></div>
+            <span class="tkled-label mono" id="tkledlabel">—</span>
+          </div>
+        </div>
+        <div class="scan-wrap">
+          <div class="scan-table token-table" id="tokentable"></div>
+        </div>
+        <p class="scanf" id="tokenf"></p>
+      </div>
+    </section>
+
+    <!-- ===================== Wallet ===================== -->
+    <section class="view" id="dash" hidden>
+      <div class="card wsearch">
+        <div class="wsearchrow">
+          <form class="search" id="sf" autocomplete="off">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="#8a90a0" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="m11 11 3.5 3.5"/></svg>
+            <input id="q" placeholder="Paste any Solana wallet..." spellcheck="false" aria-label="Solana wallet address">
+            <button class="btn" id="go" type="submit">Analyze</button><span class="sh"></span>
+          </form>
+          <div class="demopicks mono" id="demopicks"><span>Demo picks:</span></div>
+        </div>
+        <div class="seg wseg" id="seg" role="tablist" aria-label="Benchmark wallets"><span class="hl" id="hl"></span></div>
+      </div>
+      <div class="mid wmid">
+        <div class="leftcol">
+          <div class="card panel chartpanel">
+            <div class="cardhead">
+              <h2>Return by copy delay</h2>
+              <div class="ph-right">
+                <span class="stamp" id="stamp" title="Deterministic verdict stamp">—</span>
+                <span class="archetype" id="arch" title="Auto-classified from the replayed trades">—</span>
+                <span class="caveat mono" id="caveat" hidden title="The curve is driven by a mark on a small sample.">small sample, mark-driven</span>
+                <div class="verdict"><i></i><span id="vt">Select a wallet or pick a sample.</span></div>
+                <button class="mini" id="unratedExample" type="button" hidden title="Load an active example wallet">Try an active wallet</button>
+                <button class="mini" id="deeper" type="button" hidden title="Run a full live replay instead of the cached scan replay">Run deeper live replay</button>
+                <button class="mini" id="share" type="button" title="Download a 1200×630 PNG">Share Card</button>
+              </div>
+            </div>
+            <p class="basis mono" id="basis">Returns are gross, incl. unrealized (mark-to-market).</p>
+            <div class="chart chartwrap" id="chart">
+              <svg id="svg" viewBox="0 0 820 270" role="img" aria-label="Return versus copy delay"></svg>
+              <div class="skel" id="skel" aria-hidden="true">
+                <div class="sk-label mono">Loading the benchmark set…</div>
+                <div class="sk-log mono" id="sklog"></div>
+                <button type="button" class="mini scancel" id="wcancel" hidden>Cancel</button>
+              </div>
+              <div class="trail" id="trail" aria-hidden="true"></div>
+              <div class="trail-ring" id="trailring" aria-hidden="true"></div>
+              <div class="tip" id="tip" role="status"></div>
+            </div>
+            <div class="tools">
+              <div class="cost">
+                <span class="tl">Extra round-trip cost</span>
+                <div class="costseg" id="cost" role="group" aria-label="Execution cost">
+                  <button type="button" data-cost="0" class="on">0% raw</button>
+                  <button type="button" data-cost="0.5">0.5%</button>
+                  <button type="button" data-cost="1">1.0%</button>
+                  <button type="button" data-cost="2">2.0%</button>
+                </div>
+              </div>
+              <div class="compare">
+                <span class="tl">Compare</span>
+                <select id="cmp" aria-label="Compare with another wallet"><option value="">None</option></select>
+              </div>
+              <div class="breakeven" id="be" data-kind="unknown">
+                <span class="bl">Breakeven delay</span><b>—</b>
+              </div>
+            </div>
+            <div class="cmprow" id="cmprow" hidden>
+              <div class="cmpwallet" id="cmpA"></div>
+              <div class="cmpwallet" id="cmpB"></div>
+              <button class="mini" id="cmpclear" type="button">Clear</button>
+            </div>
+          </div>
+          <div class="card wkpis" id="kpis"></div>
+          <div class="card paperstrip" id="paper">
+            <div class="paperctl">
+              <span class="tl">Copy simulator</span>
+              <label class="papercap"><span class="cur">$</span><input id="pcapital" type="number" min="1" max="1000000" step="100" value="1000" inputmode="decimal" aria-label="Copy capital in USD"></label>
+              <span class="tl">Delay</span>
+              <span class="costseg" id="pdelay" role="group" aria-label="Copy delay"></span>
+            </div>
+            <div class="paperout">
+              <div class="pres"><span>Simulated copy</span><b id="p1out">—</b></div>
+              <div><span>Wallet @ 0s</span><b id="p0out">—</b></div>
+              <div><span>Net vs 0s</span><b id="pnet">—</b></div>
+            </div>
+            <p class="papernote mono" id="pnote"></p>
+          </div>
+          <div class="card drawer" id="dr">
+            <button type="button" aria-expanded="false">Details <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#8a90a0" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m3 5 4 4 4-4"/></svg></button>
+            <div class="dbody"><div>
+              <div id="det"></div>
+              <div class="guards" id="guards">
+                <div class="guardhead">
+                  <span>Execution guardrails</span>
+                  <div class="guardactions">
+                    <button type="button" class="mini" id="copyguards">Copy Guardrails JSON</button>
+                    <button type="button" class="mini" id="csv">Export Trades CSV</button>
+                  </div>
+                </div>
+                <div class="guardgrid" id="guardgrid"></div>
+                <p class="guardnote mono" id="guardnote"></p>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <aside class="card panel ladder">
+          <div class="cardhead"><h2>30s survival ladder</h2><span class="tiny mono" id="ladder-cost">raw</span></div>
+          <p class="sub2" id="laddersub">Return when copied 30 seconds late. Select a wallet to sync the dashboard.</p>
+          <div id="rows"></div>
+          <div class="axis"><span></span><div><span id="axis-lo">−3%</span><span>0%</span><span id="axis-hi">+3%</span></div><span></span></div>
+          <div class="foot" id="lf"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===================== Methodology ===================== -->
+    <section class="view" id="methodview" hidden>
+      <div class="methodgrid">
+        <article class="card methodcard">
+          <div class="cardhead"><h2>What Afterglow measures</h2></div>
+          <p>Afterglow replays a Solana wallet's real DEX trades against CoinGecko Onchain 1-second pool candles at copy delays of <b>0s, 10s, 30s, 60s and 600s</b> (full wallet replays also sample 120s and 300s). For each delay it prices the same trades as if a copier entered that late, then subtracts the execution costs a copy actually pays.</p>
+          <p>Returns are <b>gross, including unrealized mark-to-market</b>: (realized + unrealized) PnL divided by the total USD the copier deployed on buys in the analyzed window. Open lots are marked at the latest pool candle at analysis time, not exited. It is not time-weighted and not a return on your own capital.</p>
+          <p>Fidelity is the median error between the simulated 0s fill (candle close + fee + impact) and the wallet's actual fill. A 30s result inside that error is treated as noise.</p>
+          <p id="entryBasis">Entry prices from 1-second CoinGecko on-chain pool candles · 0.3% fee + price impact modeled</p>
+        </article>
+        <article class="card methodcard">
+          <div class="cardhead"><h2>Verdict rules</h2></div>
+          <p>All stamps and archetypes are Afterglow's own deterministic rules, computed the same way in Python (<code>app/scoring.py</code>) and in the browser. They are not CoinGecko ratings.</p>
+          <ul class="methodlist">
+            <li><span class="pill COPYABLE">COPYABLE</span> positive at 30s, outside the fidelity band, with common-set coverage of at least 60%.</li>
+            <li><span class="pill MARGINAL">MARGINAL</span> 30s edge inside the fidelity band, coverage below 60%, or at least half of the 0s edge already gone by 30s.</li>
+            <li><span class="pill UNPROFITABLE">UNPROFITABLE</span> not profitable at 0s or not profitable at 30s. When the 0s return is already at or below zero it is shown as <span class="pill NOEDGE">NO EDGE</span>.</li>
+            <li><span class="pill UNRATED">UNRATED</span> not enough priced trades to judge.</li>
+          </ul>
+          <p>Breakeven is the first crossing below zero between plotted delays, linearly interpolated. With an extra round-trip cost selected, the stamp and breakeven use the cost-adjusted curve.</p>
+          <p>Archetypes: <b>Negative Edge</b> when 0s is not positive; <b>Conviction Swing</b> when the edge survives at 30s and 600s with a slow half-life; <b>MEV / Sniper</b> on a short half-life, a negative 30s, or a &gt;60% drop by 30s; <b>Momentum Scalper</b> otherwise.</p>
+        </article>
+        <article class="card methodcard">
+          <div class="cardhead"><h2>Data, costs and honesty</h2></div>
+          <ul class="methodlist">
+            <li><b>Market data:</b> CoinGecko Onchain 1-second candles, pool reserves and wallet trades; GeckoTerminal for Token Scan pool lookup. Read-only, no wallet connection.</li>
+            <li><b>Execution-cost simulator:</b> 0% / 0.5% / 1.0% / 2.0% flat extra round-trip cost subtracted from each replayed return. It does not re-run position sizing or order-book impact.</li>
+            <li><b>0s and 1–2s copy delays are not achievable in practice.</b> Detection, signing and inclusion take time; priority fees and failed transactions are not modelled.</li>
+            <li><b>Bias and limits:</b> Market Scan takes trending pools round-robin and replays each wallet with a reduced budget (50 trades, 5 pools, 50 candle chunks). Bundled samples were chosen after the fact. The Hero Sniper's 60s revival is mark-driven on a small sample and is labelled as such.</li>
+            <li><b>Bot flags and archetypes are heuristics</b>, not proof or predictions. Not financial advice.</li>
+          </ul>
+          <p>Timestamps are UTC. Values between measured delays are linear interpolations and are labelled as interpolated wherever they are shown.</p>
+        </article>
+      </div>
+    </section>
+
+    <footer class="sitefoot">
+      <span><b>afterglow.mk84.business</b></span>
+      <span>Scores are Afterglow's own calculations. Market data: CoinGecko / GeckoTerminal. All times UTC. Read-only · not financial advice</span>
+    </footer>
+  </main>
+  </div>
+</div>
+
+<canvas id="card" width="2400" height="1260" hidden></canvas>
+
+<div class="pal" id="pal" aria-hidden="true"><div class="pbox glass" role="dialog" aria-modal="true" aria-label="Command palette">
+<input id="pi" placeholder="Search wallets, tokens or commands…" autocomplete="off" spellcheck="false"><div id="pl"></div>
+<div class="pf"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>↵</kbd> select</span><span><kbd>esc</kbd> close</span></div></div></div>
+<script src="/app.js"></script>
+</body>
+</html>
