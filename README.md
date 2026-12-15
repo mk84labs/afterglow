@@ -4,6 +4,8 @@
 
 **Live:** https://afterglow.mk84.business/
 
+**Demo video:** https://x.com/MK84Labs/status/2132966179127926933
+
 Afterglow replays a Solana wallet's real DEX trades at copy delays from 0s to
 600s against CoinGecko Onchain 1-second pool candles. It subtracts the execution
 costs a copier actually pays and answers one question:
