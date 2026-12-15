@@ -1,6 +1,6 @@
 # Afterglow
 
-**Copy a Solana wallet late and most of the edge is gone — Afterglow measures exactly how much survives at every copy delay.**
+**Copy a Solana wallet late and most of the edge is gone — Afterglow measures how much survives at every copy delay.**
 
 **Live:** https://afterglow.mk84.business/
 

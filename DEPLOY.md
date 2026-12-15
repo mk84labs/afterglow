@@ -118,7 +118,7 @@ jobs may take minutes on active wallets.
 Recommended checks:
 
 - `GET /api/health` returns `{"ok": true, ...}`.
-- `GET /api/samples` returns the four demo samples.
+- `GET /api/samples` returns the five demo samples.
 - `POST /api/analyze` with a sample wallet in demo mode completes immediately.
 
 ## Warm caches and first paint
