@@ -348,3 +348,8 @@ CI (`.github/workflows/test.yml`) runs the suite on Ubuntu and Windows (Python 3
 
 Data provided by [CoinGecko](https://www.coingecko.com). Read-only, no wallet
 connection, not financial advice.
+
+## Attribution
+
+- Music: "Ossuary 6 - Air" by Kevin MacLeod (incompetech.com), licensed under
+  Creative Commons: By Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/).
